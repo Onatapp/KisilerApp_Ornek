@@ -9,41 +9,41 @@ import java.util.ArrayList;
 public class Kisilerdao {
     SQLiteDatabase dbx;
 
-    public ArrayList<Kisiler> tumKisiler(DBConnection dbc) {
+    public ArrayList<Kisiler> tumKisiler(DBConnection dbc){
 
         ArrayList<Kisiler> kisilerList = new ArrayList<>();
         dbx = dbc.getWritableDatabase();
         Cursor c = dbx.rawQuery("SELECT * FROM kisiler", null);
 
-        while (c.moveToNext()) {
+        while (c.moveToNext()){
 
             Kisiler kisi = new Kisiler(c.getInt(c.getColumnIndexOrThrow("kisiID"))
-                    , c.getString(c.getColumnIndexOrThrow("kisiAd"))
-                    , c.getString(c.getColumnIndexOrThrow("kisiTel")));
+                    ,c.getString(c.getColumnIndexOrThrow("kisiAd"))
+                    ,c.getString(c.getColumnIndexOrThrow("kisiTel")));
             kisilerList.add(kisi);
         }
         dbx.close();
         return kisilerList;
     }
 
-    public ArrayList<Kisiler> kisiArama(DBConnection dbc, String kelimeArama) {
+    public ArrayList<Kisiler> kisiArama(DBConnection dbc, String kelimeArama){
 
         ArrayList<Kisiler> kisilerList = new ArrayList<>();
         dbx = dbc.getWritableDatabase();
         Cursor c = dbx.rawQuery("SELECT * FROM kisiler WHERE kisiAd LIKE '%" + kelimeArama + "%' OR kisiTel LIKE '%" + kelimeArama + "%'", null);
 
-        while (c.moveToNext()) {
+        while (c.moveToNext()){
 
             Kisiler kisi = new Kisiler(c.getInt(c.getColumnIndexOrThrow("kisiID"))
-                    , c.getString(c.getColumnIndexOrThrow("kisiAd"))
-                    , c.getString(c.getColumnIndexOrThrow("kisiTel")));
+                    ,c.getString(c.getColumnIndexOrThrow("kisiAd"))
+                    ,c.getString(c.getColumnIndexOrThrow("kisiTel")));
             kisilerList.add(kisi);
         }
         dbx.close();
         return kisilerList;
     }
 
-    public void kisiEkle(DBConnection dbc, String kisiAd, String kisiTel) {
+    public void kisiEkle(DBConnection dbc, String kisiAd, String kisiTel){
 
         dbx = dbc.getWritableDatabase();
         ContentValues cv = new ContentValues();
@@ -55,7 +55,7 @@ public class Kisilerdao {
         dbx.close();
     }
 
-    public void kisiGuncelle(DBConnection dbc, int kisiID, String kisiAd, String kisiTel) {
+    public void kisiGuncelle(DBConnection dbc, int kisiID, String kisiAd, String kisiTel){
 
         dbx = dbc.getWritableDatabase();
         ContentValues cv = new ContentValues();
@@ -68,7 +68,7 @@ public class Kisilerdao {
         dbx.close();
     }
 
-    public void kisiSil(DBConnection dbc, int kisiID) {
+    public void kisiSil(DBConnection dbc, int kisiID){
 
         dbx = dbc.getWritableDatabase();
         dbx.delete("kisiler", "kisiID=?", new String[]{String.valueOf(kisiID)});

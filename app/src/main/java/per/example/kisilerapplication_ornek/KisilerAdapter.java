@@ -139,11 +139,12 @@ public class KisilerAdapter extends RecyclerView.Adapter<KisilerAdapter.CardNesn
                 String kisiAd = editTxtAd.getText().toString();
                 String kisiTel = editTxtTel.getText().toString();
 
-                if (Objects.requireNonNull(editTxtAd.getText().toString().isEmpty() && editTxtTel.getText().toString().isEmpty())) {
+                if (Objects.requireNonNull(editTxtAd.getText().toString().isEmpty() && editTxtTel.getText().toString().isEmpty())){
 
                     txtLayoutAd.setError("Lütfen bu alanı doldurun.");
                     txtLayoutTel.setError("Lütfen bu alanı doldurun.");
-                } else {
+                }
+                else {
 
                     new Kisilerdao().kisiGuncelle(dbc, kisi.getKisiID(), kisiAd, kisiTel);
                     kisilerList = new Kisilerdao().tumKisiler(dbc);
