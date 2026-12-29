@@ -8,7 +8,7 @@ android {
     }
 
     namespace = "per.example.kisilerapplication_ornek"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "per.example.kisilerapplication_ornek"
@@ -33,6 +33,14 @@ android {
 }
 
 dependencies {
+    implementation("androidx.coordinatorlayout:coordinatorlayout:1.4.0")
+
+    // Retrofit ve Gson
+    implementation("com.squareup.retrofit2:retrofit:3.0.0")
+    implementation("com.google.code.gson:gson:2.15.0")
+    implementation("com.squareup.retrofit2:converter-gson:3.0.0")
+
+    // Volley
     implementation("com.android.volley:volley:1.2.1")
 
     implementation("androidx.appcompat:appcompat:1.8.0")

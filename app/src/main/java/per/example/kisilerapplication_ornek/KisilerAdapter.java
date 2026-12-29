@@ -2,11 +2,16 @@ package per.example.kisilerapplication_ornek;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -24,6 +29,7 @@ import com.android.volley.Response;
 import com.android.volley.VolleyError;
 import com.android.volley.toolbox.StringRequest;
 import com.android.volley.toolbox.Volley;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -34,15 +40,25 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+
+import per.example.kisilerapplication_ornek.retrofit.ApiUtils;
+import per.example.kisilerapplication_ornek.retrofit.CrudCevap;
+import per.example.kisilerapplication_ornek.retrofit.KisilerCevap;
+import per.example.kisilerapplication_ornek.retrofit.KisilerInterface;
+import retrofit2.Call;
+import retrofit2.Callback;
 
 public class KisilerAdapter extends RecyclerView.Adapter<KisilerAdapter.CardNesneTutucu> {
     public Context context;
-    public ArrayList<Kisiler> kisilerList;
+    public List<Kisiler> kisilerList;
+    public KisilerInterface kisiInterface;
 
-    public KisilerAdapter(Context context, ArrayList<Kisiler> kisilerList) {
+    public KisilerAdapter(Context context, List<Kisiler> kisilerList, KisilerInterface kisiInterface) {
         this.context = context;
         this.kisilerList = kisilerList;
+        this.kisiInterface = kisiInterface;
     }
 
     public class CardNesneTutucu extends RecyclerView.ViewHolder {
@@ -92,11 +108,11 @@ public class KisilerAdapter extends RecyclerView.Adapter<KisilerAdapter.CardNesn
                     public boolean onMenuItemClick(MenuItem item) {
 
                         if (item.getItemId() == R.id.action_guncelle) {
-                            kisiGuncelle(kisi, "https://restfuldb.onatsomer.com/kisiler/update_kisiler.php");
+                            updateRetrofit(kisi, holder);
 
                         } else if (item.getItemId() == R.id.action_sil) {
-                            kisiSil(kisi, holder, "https://restfuldb.onatsomer.com/kisiler/delete_kisiler.php");
-                            kisiListele("https://restfuldb.onatsomer.com/kisiler/tum_kisiler.php");
+
+                            deleteRetrofit(kisi.getKisiID(), kisi.getKisiAd(), holder);
                         }
                         return true;
                     }
@@ -110,6 +126,143 @@ public class KisilerAdapter extends RecyclerView.Adapter<KisilerAdapter.CardNesn
     @Override
     public int getItemCount() {
         return kisilerList.size();
+    }
+
+    /**
+     * Restful DB ile kişiyi güncelleme işlemi - RETROFIT kullanarak
+     * Bottom Sheet kullanıldı
+     *
+     * @param param
+     * @param holder
+     */
+    void updateRetrofit(Kisiler param, CardNesneTutucu holder) {
+
+        kisiInterface = ApiUtils.getKisilerInterface();
+
+        BottomSheetDialog bottomSheet = new BottomSheetDialog(context);
+        bottomSheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        View v = LayoutInflater.from(context).inflate(R.layout.bottom_sheet, null);
+        bottomSheet.setContentView(v);
+        bottomSheet.getWindow().setGravity(Gravity.BOTTOM);
+        bottomSheet.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        bottomSheet.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+
+        TextInputEditText editPersonName = v.findViewById(R.id.editPersonName);
+        TextInputEditText editPhone = v.findViewById(R.id.editPhone);
+        TextInputLayout txtLayoutName = v.findViewById(R.id.txtLayoutPersonName);
+        TextInputLayout txtLayoutPhone = v.findViewById(R.id.txtLayoutPhone);
+        Button btnSubmit = v.findViewById(R.id.btnSubmit);
+        TextView txtBottomSheetName = v.findViewById(R.id.txtBottomSheetName);
+
+        txtBottomSheetName.setText("Kişi Güncelle");
+        editPersonName.setText(param.getKisiAd());
+        editPhone.setText(param.getKisiTelefon());
+
+        btnSubmit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+
+                String editGetName = editPersonName.getText().toString().trim();
+                String editGetPhone = editPhone.getText().toString().trim();
+
+                if (!editGetName.isEmpty() || !editGetPhone.isEmpty()) {
+
+                    kisiInterface.updatePeople(param.getKisiID(), editGetName, editGetPhone).enqueue(new Callback<CrudCevap>() {
+                        @Override
+                        public void onResponse(Call<CrudCevap> call, retrofit2.Response<CrudCevap> response) {
+
+                            Snackbar.make(context, holder.txtAd, editGetName + " isimli kişi başarıyla güncellendi.", Snackbar.LENGTH_LONG).show();
+                            listRetrofit();
+                            bottomSheet.dismiss();
+                        }
+
+                        @Override
+                        public void onFailure(Call<CrudCevap> call, Throwable t) {
+
+                            Log.e("Güncelleme Hatası", t.toString());
+                            alertDialog("Hata", "Kişi güncellenirken beklenmeyen bir sorun yaşandı. " +
+                                            "Lütfen bu durumu aşağıdaki e-posta adresi ile geliştiriciye bildiriniz. #1012",
+                                    R.drawable.rounded_erroricon_24, null, "Tamam");
+                        }
+                    });
+                } else {
+
+                    txtLayoutName.setError("Bu alan boş geçilemez.");
+                    txtLayoutPhone.setError("Bu alan boş geçilemez.");
+                }
+            }
+        });
+        bottomSheet.show();
+    }
+
+    /**
+     * RESTFUL DB ile kişiyi silme işlemi - RETROFIT kullanarak
+     *
+     * @param kisiID
+     * @param kisiAd
+     * @param holder
+     */
+    void deleteRetrofit(int kisiID, String kisiAd, CardNesneTutucu holder) {
+
+        AlertDialog.Builder alertmsg = new AlertDialog.Builder(context);
+        alertmsg.setTitle("(!) Kişiyi Kalıcı Sil");
+        alertmsg.setIcon(R.drawable.rounded_deleteicon_24);
+        alertmsg.setMessage(kisiAd + " isimli seçtiğiniz kişiyi silmeyi onaylıyor musunuz?");
+
+        alertmsg.setPositiveButton("Evet, sil", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+
+                kisiInterface.deletePeople(kisiID).enqueue(new Callback<CrudCevap>() {
+                    @Override
+                    public void onResponse(Call<CrudCevap> call, retrofit2.Response<CrudCevap> response) {
+
+                        Snackbar.make(context, holder.imgBtnPhone, kisiAd + " isimli seçtiğiniz kişi başarıyla silindi.", Snackbar.LENGTH_LONG).show();
+                        listRetrofit();
+                    }
+
+                    @Override
+                    public void onFailure(Call<CrudCevap> call, Throwable t) {
+
+                        Log.e("Silme Hatası", t.toString());
+                        alertDialog("Hata", "Kişi silinirken beklenmeyen bir sorun yaşandı. " +
+                                        "Lütfen bu durumu aşağıdaki e-posta adresi ile geliştiriciye bildiriniz. #1010",
+                                R.drawable.rounded_erroricon_24, null, "Tamam");
+                    }
+                });
+            }
+        });
+        alertmsg.setNegativeButton("Hayır", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+            }
+        }).create().show();
+    }
+
+    /**
+     * Adapter içerisinde kişi listesini yenilemek için kullanılır. - RETROFIT ile
+     */
+    void listRetrofit() {
+
+        kisiInterface = ApiUtils.getKisilerInterface();
+
+        kisiInterface.allPeopleList().enqueue(new Callback<KisilerCevap>() {
+            @Override
+            public void onResponse(Call<KisilerCevap> call, retrofit2.Response<KisilerCevap> response) {
+
+                kisilerList = response.body().getKisiler();
+                notifyDataSetChanged();
+            }
+
+            @Override
+            public void onFailure(Call<KisilerCevap> call, Throwable t) {
+
+                Log.e("Listeleme Hatası", t.toString());
+                alertDialog("Hata", "Kişiler listelenirken beklenmeyen bir sorun yaşandı. " +
+                                "Lütfen bu durumu aşağıdaki e-posta adresi ile geliştiriciye bildiriniz. #1011",
+                        R.drawable.rounded_erroricon_24, null, "Tamam");
+            }
+        });
     }
 
     /**
@@ -150,8 +303,8 @@ public class KisilerAdapter extends RecyclerView.Adapter<KisilerAdapter.CardNesn
             public void onErrorResponse(VolleyError error) {
 
                 Log.e("** Kişi Listeleme Hata **", error.toString());
-                alertDialog("Hata #1005", "Kişiler listelenirken beklenmeyen bir sorun yaşandı. " +
-                                "Lütfen bu durumu aşağıdaki e-posta adresi ile geliştiriciye bildiriniz.",
+                alertDialog("Hata", "Kişiler listelenirken beklenmeyen bir sorun yaşandı. " +
+                                "Lütfen bu durumu aşağıdaki e-posta adresi ile geliştiriciye bildiriniz. #1005",
                         R.drawable.rounded_erroricon_24, null, "Tamam");
             }
         });
@@ -211,7 +364,7 @@ public class KisilerAdapter extends RecyclerView.Adapter<KisilerAdapter.CardNesn
                     @Override
                     public void onResponse(String response) {
 
-                        Snackbar.make(holder.imgPopupMenu, "Kişi başarıyla silindi.", Snackbar.LENGTH_LONG).show();
+                        Snackbar.make(context, holder.imgPopupMenu, "Kişi başarıyla silindi.", Snackbar.LENGTH_LONG).show();
                         kisiListele("https://restfuldb.onatsomer.com/kisiler/tum_kisiler.php");
                     }
                 }, new Response.ErrorListener() {

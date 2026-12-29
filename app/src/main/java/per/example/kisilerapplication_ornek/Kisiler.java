@@ -1,8 +1,21 @@
 package per.example.kisilerapplication_ornek;
 
-public class Kisiler {
+import com.google.gson.annotations.Expose;
+import com.google.gson.annotations.SerializedName;
+
+import java.io.Serializable;
+
+public class Kisiler implements Serializable {
+    @SerializedName("kisi_id")
+    @Expose
     private int kisiID;
+
+    @SerializedName("kisi_ad")
+    @Expose
     private String kisiAd;
+
+    @SerializedName("kisi_tel")
+    @Expose
     private String kisiTelefon;
 
     public Kisiler() {

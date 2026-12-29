@@ -1,12 +1,18 @@
 package per.example.kisilerapplication_ornek;
 
 import android.content.DialogInterface;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -21,6 +27,7 @@ import com.android.volley.Response;
 import com.android.volley.VolleyError;
 import com.android.volley.toolbox.StringRequest;
 import com.android.volley.toolbox.Volley;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -31,10 +38,17 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 import per.example.kisilerapplication_ornek.databinding.ActivityMainBinding;
+import per.example.kisilerapplication_ornek.retrofit.ApiUtils;
+import per.example.kisilerapplication_ornek.retrofit.CrudCevap;
+import per.example.kisilerapplication_ornek.retrofit.KisilerCevap;
+import per.example.kisilerapplication_ornek.retrofit.KisilerInterface;
+import retrofit2.Call;
+import retrofit2.Callback;
 
 public class MainActivity extends AppCompatActivity implements SearchView.OnQueryTextListener {
     private ArrayList<Kisiler> kisilerArrayList;
@@ -42,6 +56,7 @@ public class MainActivity extends AppCompatActivity implements SearchView.OnQuer
     private ActivityMainBinding bind;
     private LayoutInflater inflater;
     private AlertDialog.Builder ad;
+    private KisilerInterface kisiInterface;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,11 +69,11 @@ public class MainActivity extends AppCompatActivity implements SearchView.OnQuer
         bind.rv.setHasFixedSize(true);
         bind.rv.setLayoutManager(new LinearLayoutManager(this));
 
-        listeleVolley("https://restfuldb.onatsomer.com/kisiler/tum_kisiler.php");
+        listRetrofit();
 
         bind.fab.setOnClickListener(view -> {
 
-            ekleVolley("https://restfuldb.onatsomer.com/kisiler/insert_kisiler.php");
+            insertRetrofit();
         });
     }
 
@@ -66,13 +81,118 @@ public class MainActivity extends AppCompatActivity implements SearchView.OnQuer
 
         bind.txtHata.setVisibility(View.INVISIBLE);
         try {
-            adapter = new KisilerAdapter(this, kisilerArrayList);
+            adapter = new KisilerAdapter(this, kisilerArrayList, kisiInterface);
             bind.rv.setAdapter(adapter);
 
         } catch (NullPointerException e) {
             bind.txtHata.setVisibility(View.VISIBLE);
             Log.e("VERİ YÜKLEME HATASI", e.toString());
         }
+    }
+
+    void searchRetrofit(String word){
+
+        kisiInterface = ApiUtils.getKisilerInterface();
+
+        kisiInterface.searchPeople(word).enqueue(new Callback<KisilerCevap>() {
+            @Override
+            public void onResponse(Call<KisilerCevap> call, retrofit2.Response<KisilerCevap> response) {
+
+                List<Kisiler> people = response.body().getKisiler();
+                adapter = new KisilerAdapter(MainActivity.this, people, kisiInterface);
+                bind.rv.setAdapter(adapter);
+            }
+
+            @Override
+            public void onFailure(Call<KisilerCevap> call, Throwable t) {
+
+                Log.e("Arama Hatası", t.toString());
+                alertDialog("Hata", "Kişi bulunurken beklenmeyen bir sorun yaşandı. " +
+                                "Lütfen bu durumu aşağıdaki e-posta adresi ile geliştiriciye bildiriniz. #1009",
+                        R.drawable.rounded_erroricon_24, null, "Tamam");
+            }
+        });
+    }
+
+    /**
+     * Restful DB ile kişi kaydetme işlemi - RETROFIT kullanarak
+     */
+    void insertRetrofit() {
+
+        kisiInterface = ApiUtils.getKisilerInterface();
+
+        BottomSheetDialog bottomSheet = new BottomSheetDialog(this);
+        bottomSheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        View v = getLayoutInflater().inflate(R.layout.bottom_sheet, null);
+        bottomSheet.setContentView(v);
+        bottomSheet.getWindow().setGravity(Gravity.BOTTOM);
+        bottomSheet.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        bottomSheet.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+
+        TextInputEditText editTxtName = v.findViewById(R.id.editPersonName);
+        TextInputEditText editTxtPhone = v.findViewById(R.id.editPhone);
+        TextInputLayout txtLayoutName = v.findViewById(R.id.txtLayoutPersonName);
+        TextInputLayout txtLayoutPhone = v.findViewById(R.id.txtLayoutPhone);
+        Button btnSubmit = v.findViewById(R.id.btnSubmit);
+
+        btnSubmit.setOnClickListener(view ->{
+
+            String editGetName = editTxtName.getText().toString().trim();
+            String editGetPhone = editTxtPhone.getText().toString().trim();
+
+            if (!editGetName.isEmpty() || !editGetPhone.isEmpty()){
+
+                kisiInterface.insertPeople(editGetName, editGetPhone).enqueue(new Callback<CrudCevap>() {
+                    @Override
+                    public void onResponse(Call<CrudCevap> call, retrofit2.Response<CrudCevap> response) {
+
+                        Snackbar.make(bind.coordinatorLayout, editGetName + " kişisi başarıyla kaydedildi.", Snackbar.LENGTH_LONG).show();
+                        listRetrofit();
+                        bottomSheet.dismiss();
+                    }
+
+                    @Override
+                    public void onFailure(Call<CrudCevap> call, Throwable t) {
+
+                        Log.e("Kaydetme Hatası", t.toString());
+                        alertDialog("Hata", "Kişi kaydedilirken beklenmeyen bir sorun yaşandı. " +
+                                        "Lütfen bu durumu aşağıdaki e-posta adresi ile geliştiriciye bildiriniz. #1008",
+                                R.drawable.rounded_erroricon_24, null, "Tamam");
+                    }
+                });
+            } else {
+                txtLayoutName.setError("Bu alan boş geçilemez.");
+                txtLayoutPhone.setError("Bu alan boş geçilemez.");
+            }
+        });
+        bottomSheet.show();
+    }
+
+    /**
+     * Restful DB ile kişileri listeleme işlemi - RETROFIT kullanarak
+     */
+    void listRetrofit() {
+
+        kisiInterface = ApiUtils.getKisilerInterface();
+
+        kisiInterface.allPeopleList().enqueue(new Callback<KisilerCevap>() {
+            @Override
+            public void onResponse(Call<KisilerCevap> call, retrofit2.Response<KisilerCevap> response) {
+
+                List<Kisiler> people = response.body().getKisiler();
+                adapter = new KisilerAdapter(MainActivity.this, people, kisiInterface);
+                bind.rv.setAdapter(adapter);
+            }
+
+            @Override
+            public void onFailure(Call<KisilerCevap> call, Throwable t) {
+
+                Log.e("Listeleme Hatası", t.toString());
+                alertDialog("Hata", "Kişiler listelenirken beklenmeyen bir sorun yaşandı. " +
+                                "Lütfen bu durumu aşağıdaki e-posta adresi ile geliştiriciye bildiriniz. #1007",
+                        R.drawable.rounded_erroricon_24, null, "Tamam");
+            }
+        });
     }
 
     /**
@@ -338,21 +458,39 @@ public class MainActivity extends AppCompatActivity implements SearchView.OnQuer
         return super.onCreateOptionsMenu(menu);
     }
 
+    /**
+     * ERİŞİM: ...implements SearchView.OnQueryTextListener > onCreateOptionsMenu > onQueryTextSubmit methodu
+     * Toolbar üzerinde çalışarak klavyeden harf girildiğinde sonuç görmek için Enter'a basmak gerektiriyor.
+     *
+     * @param query
+     * @return
+     */
     @Override
     public boolean onQueryTextSubmit(String query) {
+
+        if (kisilerArrayList != null){
+            searchRetrofit(query);
+        }
         return false;
     }
 
+    /**
+     * ERİŞİM: ...implements SearchView.OnQueryTextListener > onCreateOptionsMenu > onQueryTextChange methodu
+     * Toolbar üzerinde çalışarak klavyeden harf girildiğinde anlık sonuç listeliyor.
+     *
+     * @param newText the new content of the query text field.
+     * @return
+     */
     @Override
     public boolean onQueryTextChange(String newText) {
 
         if (kisilerArrayList != null) {
 
-            araVolley(newText, "https://restfuldb.onatsomer.com/kisiler/tum_kisiler_arama.php");
+            searchRetrofit(newText);
             //SQLITE Kullanım: kisilerArrayList = new Kisilerdao().kisiArama(dbc, newText);
         } else {
             bind.txtHata.setVisibility(View.VISIBLE);
         }
-        return true;
+        return false;
     }
 }
