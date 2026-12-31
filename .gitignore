@@ -13,6 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
-raw/onatsomercom_chainp384.crt
-xml/
-*.crtnetwork_security_config.xml
+raw/
+*.crt
+/raw/onatsomercom_chainp384.crt
+app/src/main/res/xml/network_security_config.xml
